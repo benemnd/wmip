@@ -2,26 +2,22 @@
 * Ch. 5 of What Makes It Page? - "Paging"
 * Small project where I check whether an address is canonical or not
 * If it is, I get its page table indices.
+* 
+* 25/12/2026 Improved code after getting some feedback
 */
 
 #include <iostream>
 #include <algorithm> /** std::all_of */
 #include <string> /** std::string, std::string_view */
-
-#include <inttypes.h> /** PRIu64, PRIx64 macro */
 #include <optional> /** for invalid input */
-
-/** @todo: compute the length of the string at compile-time */
-
-constexpr size_t str_length(std::string_view str) { return str.size(); }
 
 std::optional<std::uint64_t> get_address(std::string address) {
 	
 	/** Check whether the address is exactly 16 digits and hexadecimal */
-	if (str_length(address) != 16)
+	if (address.size() != 16)
 		return std::nullopt;
 
-	if (!(std::all_of(address.begin(), address.end(), ::isxdigit)))
+	if (!(std::all_of(address.begin(), address.end(), [](unsigned char c) { return ::isxdigit(c); })))
 		return std::nullopt;
 
 	/** Convert the string to a base-16 integer */
@@ -55,7 +51,7 @@ std::uint64_t extract_bits(std::uint64_t start_address, int shift, std::uint64_t
 */
 void get_table_indices(std::uint64_t address) {
 
-	printf("0x%" PRIX64 "'s table indices [PML4, PDPT, PD, PT, offset]: \n", address);
+	printf("0x%llX's table indices [PML4, PDPT, PD, PT, offset]: \n", address);
 
 	auto pml4 = extract_bits(address, 39, 0x1FF);
 	auto pdpt = extract_bits(address, 30, 0x1FF);
@@ -63,22 +59,35 @@ void get_table_indices(std::uint64_t address) {
 	auto pt = extract_bits(address, 12, 0x1FF);
 	auto offset = extract_bits(address, 0, 0xFFF);
 
-	printf("PML4: %" PRIu64 "\n", pml4);
-	printf("PDPT: %" PRIu64 "\n", pdpt);
-	printf("PD: %" PRIu64 "\n", pd);
-	printf("PT: %" PRIu64 "\n", pt);
-	printf("Offset: %" PRIu64 "\n", offset);
+	printf("PML4: %llu\n", pml4);
+	printf("PDPT: %llu\n", pdpt);
+	printf("PD: %llu\n", pd);
+	printf("PT: %llu\n", pt);
+	printf("Offset: %llu\n", offset);
 }
 
 int main() {
 
-	auto address = get_address("FFFF800012345678");
+	try {
 
-	if (is_canonical(address.value()) == true)
-		get_table_indices(address.value());
-	else
-		printf("0x%" PRIX64 " is not canonical\n", address.value());
-	
+		auto address_maybe = get_address("FFFF800012345678");
+
+		if (!address_maybe)
+			throw std::runtime_error("Bad address - it is not 16 digits long nor hexadecimal, or both.");
+
+		std::uint64_t address = *address_maybe;
+
+		if (is_canonical(address))
+			get_table_indices(address);
+		else
+			printf("0x%llX is not canonical\n", address);
+	}
+	catch (const std::exception& ex) {
+
+		std::cerr << ex.what() << '\n';
+		return -1;
+	}
+
 	return 0;
 }
 
